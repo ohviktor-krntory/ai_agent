@@ -1,5 +1,6 @@
 import os
 from config import MAX_CHARS
+from google.genai import types
 
 def get_file_content(working_directory, file_path):
 
@@ -31,3 +32,18 @@ def get_file_content(working_directory, file_path):
 
     except Exception as e:
         return f'Error reading file "{file_path}": {e}'
+    
+schema_get_file_content = types.FunctionDeclaration(
+    name="get_file_content",
+    description="Get content in file directory relative to the working directory, providing file content and even truncates contet based on max characters written",
+    parameters=types.Schema(
+        required=["file_path"],
+        type=types.Type.OBJECT,
+        properties={
+            "file_path": types.Schema(
+                type=types.Type.STRING,
+                description="The path where the file will be saved, relative to the working directory (default is the working directory itself)",
+            ),
+        },
+    ),
+)
