@@ -1,5 +1,6 @@
 import argparse
 import os
+import sys
 
 from dotenv import load_dotenv
 from google import genai
@@ -25,7 +26,20 @@ def main():
     if args.verbose:
         print(f"User prompt: {args.user_prompt}\n")
 
-    generate_content(client, messages, args.verbose)
+    for _ in range(MAX_ITERS):
+        # call the model, handle responses, etc.
+        try:
+            final_response = generate_content(client, messages, args.verbose)
+            if final_response:
+                print("Final response:")
+                print(final_response)
+                return
+        except Exception as e:
+            print(f"Error in generate_content: {e}")
+
+    print(f"Maximum iterations ({MAX_ITERS}) reached")
+    sys.exit(1)
+
 
 
 def generate_content(client, messages, verbose):
@@ -40,6 +54,16 @@ def generate_content(client, messages, verbose):
     )
     if not response.usage_metadata:
         raise RuntimeError("Gemini API response appears to be malformed")
+    
+# 1. ADD CANDIDATES TO HISTORY
+    # Check if candidates exist (usually exactly one)
+    if response.candidates:
+        for candidate in response.candidates:
+            if candidate.content:
+                messages.append(candidate.content)
+
+    if not response.function_calls:
+        return response.text
 
     if verbose:
         print("Prompt tokens:", response.usage_metadata.prompt_token_count)
@@ -58,17 +82,13 @@ def generate_content(client, messages, verbose):
                 or not function_call_result.parts[0].function_response.response
             ):
                 raise RuntimeError(f"Empty function response for {call.name}")
-            
-            function_call_response.append(function_call_result.parts[0])
 
             if verbose:
                 print(f"-> {function_call_result.parts[0].function_response.response}")
 
-            #print(f"Calling function: {call.name}({call.args})")
+            function_call_response.append(function_call_result.parts[0])
 
-    else:
-        print("Response:")
-        print(response.text)
+        messages.append(types.Content(role="user", parts=function_call_response))
 
 
 if __name__ == "__main__":
